@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Perfume Sales & Installment Pro</title>
+    <style>
+        :root {
+            --gold: #d4af37;
+            --dark-gold: #b8860b;
+            --charcoal: #1a1a1a;
+            --soft-white: #f8f9fa;
+            --success: #27ae60;
+            --danger: #e74c3c;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            margin: 0;
+            padding: 20px;
+            color: var(--charcoal);
+        }
+
+        .dashboard {
+            max-width: 1300px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.15);
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--gold);
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+
+        .brand h1 {
+            margin: 0;
+            font-size: 28px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--charcoal);
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .search-box {
+            padding: 10px 15px;
+            border: 1px solid #ddd;
+            border-radius: 30px;
+            width: 250px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        thead th {
+            background: var(--charcoal);
+            color: var(--gold);
+            padding: 15px;
+            text-align: left;
+            position: sticky;
+            top: 0;
+        }
+
+        tbody tr:hover { background-color: #fffdf5; }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+        }
+
+        input[type="text"], input[type="number"], input[type="date"] {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #efefef;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        .balance-chip {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-weight: bold;
+            display: inline-block;
+            min-width: 80px;
+            text-align: right;
+        }
+
+        .status-unpaid { background: #ffdada; color: var(--danger); }
+        .status-paid { background: #d4edda; color: var(--success); }
+
+        .btn {
+            padding: 10px 20px;
+            border-radius: 5px;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+
+        .btn-add { background: var(--charcoal); color: var(--gold); }
+        .btn-save { background: var(--success); color: white; }
+        .btn-delete { background: var(--danger); color: white; padding: 5px 10px; }
+
+        .summary-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-top: 30px;
+            padding: 20px;
+            background: var(--soft-white);
+            border-radius: 10px;
+        }
+
+        .stat-card h3 { margin: 0; color: #777; font-size: 14px; }
+        .stat-card p { margin: 5px 0 0; font-size: 22px; font-weight: bold; color: var(--charcoal); }
+    </style>
+</head>
+<body>
+
+<div class="dashboard">
+    <header>
+        <div class="brand">
+            <h1>Premium Perfume Ledger</h1>
+            <small>Sales & Installment Tracking System</small>
+        </div>
+        <div class="controls">
+            <input type="text" id="searchInput" class="search-box" placeholder="Search customer or scent..." onkeyup="filterTable()">
+            <button class="btn btn-add" onclick="addNewRow()">+ New Entry</button>
+            <button class="btn btn-save" onclick="saveData()">Save All Data</button>
+        </div>
+    </header>
+
+    <div style="overflow-x: auto;">
+        <table id="salesTable">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Customer Name</th>
+                    <th>Fragrance/Collection</th>
+                    <th>Price (₹)</th>
+                    <th>Inst. 1</th>
+                    <th>Inst. 2</th>
+                    <th>Inst. 3</th>
+                    <th>Balance</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <!-- Data will load here -->
+            </tbody>
+        </table>
+    </div>
+
+    <div class="summary-bar">
+        <div class="stat-card">
+            <h3>Total Sales</h3>
+            <p id="statTotalSales">₹0.00</p>
+        </div>
+        <div class="stat-card">
+            <h3>Total Collected</h3>
+            <p id="statCollected" style="color: var(--success);">₹0.00</p>
+        </div>
+        <div class="stat-card">
+            <h3>Outstanding Balance</h3>
+            <p id="statBalance" style="color: var(--danger);">₹0.00</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    let salesData = JSON.parse(localStorage.getItem('perfumeSales')) || [];
+
+    function init() {
+        if (salesData.length === 0) {
+            addNewRow();
+        } else {
+            renderTable();
+        }
+        updateStats();
+    }
+
+    function renderTable() {
+        const tbody = document.getElementById('tableBody');
+        tbody.innerHTML = '';
+        salesData.forEach((row, index) => {
+            const tr = document.createElement('tr');
+            const balance = row.total - (row.i1 + row.i2 + row.i3);
+            const statusClass = balance <= 0 && row.total > 0 ? 'status-paid' : 'status-unpaid';
+
+            tr.innerHTML = `
+                <td><input type="date" value="${row.date}" onchange="updateData(${index}, 'date', this.value)"></td>
+                <td><input type="text" value="${row.name}" placeholder="Name" onchange="updateData(${index}, 'name', this.value)"></td>
+                <td><input type="text" value="${row.scent}" placeholder="Fragrance" onchange="updateData(${index}, 'scent', this.value)"></td>
+                <td><input type="number" value="${row.total}" onchange="updateData(${index}, 'total', this.value)"></td>
+                <td><input type="number" value="${row.i1}" onchange="updateData(${index}, 'i1', this.value)"></td>
+                <td><input type="number" value="${row.i2}" onchange="updateData(${index}, 'i2', this.value)"></td>
+                <td><input type="number" value="${row.i3}" onchange="updateData(${index}, 'i3', this.value)"></td>
+                <td><span class="balance-chip ${statusClass}">₹${balance.toFixed(2)}</span></td>
+                <td><button class="btn btn-delete" onclick="deleteRow(${index})">×</button></td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function addNewRow() {
+        const today = new Date().toISOString().split('T')[0];
+        salesData.push({ date: today, name: '', scent: '', total: 0, i1: 0, i2: 0, i3: 0 });
+        renderTable();
+    }
+
+    function updateData(index, field, value) {
+        salesData[index][field] = field === 'name' || field === 'scent' || field === 'date' ? value : parseFloat(value) || 0;
+        renderTable();
+        updateStats();
+    }
+
+    function deleteRow(index) {
+        if(confirm('Delete this entry?')) {
+            salesData.splice(index, 1);
+            renderTable();
+            updateStats();
+        }
+    }
+
+    function saveData() {
+        localStorage.setItem('perfumeSales', JSON.stringify(salesData));
+        alert('All data secured to browser storage!');
+    }
+
+    function updateStats() {
+        let total = 0, collected = 0;
+        salesData.forEach(row => {
+            total += row.total;
+            collected += (row.i1 + row.i2 + row.i3);
+        });
+        document.getElementById('statTotalSales').innerText = `₹${total.toFixed(2)}`;
+        document.getElementById('statCollected').innerText = `₹${collected.toFixed(2)}`;
+        document.getElementById('statBalance').innerText = `₹${(total - collected).toFixed(2)}`;
+    }
+
+    function filterTable() {
+        const term = document.getElementById('searchInput').value.toLowerCase();
+        const rows = document.querySelectorAll('#tableBody tr');
+        rows.forEach(row => {
+            const text = row.innerText.toLowerCase();
+            row.style.display = text.includes(term) ? '' : 'none';
+        });
+    }
+
+    init();
+</script>
+
+</body>
+</html>
